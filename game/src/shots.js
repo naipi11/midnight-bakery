@@ -65,7 +65,7 @@ export function setupShot(G, kind) {
     c.discard = pile(['rolling-pin', 'apron-guard', 'warm-milk', 'baguette-baton', 'proof-the-dough']);
     c.heat = 3; c.block = 11; c.sugar = 2; c.turn = 6;
     c.powers = ['aura'];
-    G.log = ['The Hollow Feast rattles its empty plates.', 'Cinnamon Aura singes the tablecloth.'];
+    G.log = ['The Hollow Feast cracks its caramel shell — lava glows in the seams.', 'Cinnamon Aura singes the tablecloth.'];
     G.events.length = 0;
     return;
   }
@@ -89,8 +89,16 @@ export function setupShot(G, kind) {
   c.drawPile = pile(['apron-guard', 'flour-slap', 'oven-mitts', 'warm-milk', 'baguette-baton', 'proof-the-dough', 'berry-burst', 'taste-test', 'tidy-counter']);
   c.discard = pile(['rolling-pin', 'apron-guard', 'rolling-pin', 'flour-slap', 'sugar-dust', 'apron-guard']);
   c.heat = 3; c.block = 9; c.sugar = 1; c.turn = 3;
+  c.firstAttackDone = true;
   G.log = ['Jam Imp is coated in caramel — your hits stick harder.', 'Lantern Wisp glows brighter (+2 Sugar Rush).'];
   G.events.length = 0;
+  if (kind === 'cover') {
+    // The decision moment: Croissant Crescent+ is raised and aimed at the
+    // caramelized Jam Imp — (13 + 1 Sugar Rush) × 1.5 = exactly its 21 HP,
+    // so the real aim preview shows the arc, −21 HP and the LETHAL marker.
+    G.selectedCard = 0;
+    G.previewUid = c.foes[0].uid;
+  }
   if (kind === 'reward') {
     G.reward = {
       crumbs: 34, kind: 'elite', relic: 'silver-whisk',

@@ -117,8 +117,145 @@ function accessory(acc, trim) {
     default: return '';
   }
 }
+// The Hollow Feast, redrawn as the game's signature monster: a giant
+// three-tier caramel-lava cake whose cracked sugar shell splits open into a
+// glowing oven mouth. Wide silhouette, readable at thumbnail size.
+export function bossArt() {
+  const drip = (x, y, w, col) => {
+    let d = `M${x} ${y} h${w} v10 `;
+    const n = 7;
+    for (let i = n; i >= 1; i--) {
+      const px = x + (w / n) * i;
+      d += `q-${w / n / 2} ${12 + (i % 3) * 7} -${w / n} 0 `;
+    }
+    return `<path d="${d}Z" fill="${col}"/>`;
+  };
+  const crack = d => `<path d="${d}" fill="none" stroke="#ff7a1a" stroke-width="9" stroke-linecap="round" opacity=".38"/>
+    <path d="${d}" fill="none" stroke="#ffc46b" stroke-width="3.6" stroke-linecap="round"/>`;
+  const teethTop = [142, 162, 182, 202].map(x =>
+    `<path d="M${x} 178 l9 24 l9-24Z" fill="#fdf0d2"/>`).join('');
+  const teethBot = [150, 172, 194].map(x =>
+    `<path d="M${x} 262 l9-20 l9 20Z" fill="#fdf0d2"/>`).join('');
+  return `<svg class="spirit-svg boss-svg" viewBox="0 0 360 300" aria-hidden="true">
+    <defs>
+      <radialGradient id="bossMouth" cx=".5" cy=".78" r=".75">
+        <stop offset="0" stop-color="#ffd98a"/><stop offset=".38" stop-color="#f27a1d"/>
+        <stop offset=".72" stop-color="#8c2f0a"/><stop offset="1" stop-color="#2a0d05"/>
+      </radialGradient>
+      <linearGradient id="bossTier" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#7a4222"/><stop offset="1" stop-color="#3c1c0e"/>
+      </linearGradient>
+    </defs>
+    <ellipse cx="180" cy="284" rx="158" ry="14" fill="rgba(8,4,18,.55)"/>
+    <path d="M66 196 C34 186 18 160 26 132 q22 8 34 30 q14-4 22 8Z" fill="#7a4222"/>
+    <path d="M294 196 C326 186 342 160 334 132 q-22 8-34 30 q-14-4-22 8Z" fill="#5d2f1a"/>
+    <g stroke="#d9dee8" stroke-width="7" stroke-linecap="round">
+      <path d="M322 138 L344 74"/><path d="M330 80 l12-16 M340 84 l14-12 M320 74 l6-18"/>
+    </g>
+    <ellipse cx="180" cy="272" rx="164" ry="17" fill="#8a93a8"/>
+    <ellipse cx="180" cy="266" rx="164" ry="16" fill="#c9d2e2"/>
+    <rect x="42" y="206" width="276" height="62" rx="16" fill="url(#bossTier)"/>
+    <rect x="68" y="150" width="224" height="62" rx="15" fill="url(#bossTier)"/>
+    <rect x="96" y="96" width="168" height="60" rx="14" fill="url(#bossTier)"/>
+    ${drip(96, 96, 168, '#f2a541')}
+    ${drip(68, 150, 224, '#e8892c')}
+    ${drip(42, 206, 276, '#d97a24')}
+    ${crack('M112 118 l16 12 -9 13 l15 9')}
+    ${crack('M248 112 l-14 14 10 11 -13 10')}
+    ${crack('M84 176 l18 10 -8 14')}
+    ${crack('M282 172 l-17 12 9 13')}
+    ${crack('M66 232 l20 9 -9 15')}
+    ${crack('M298 228 l-19 11 8 14')}
+    <path d="M128 268 V196 a52 46 0 0 1 104 0 V268Z" fill="url(#bossMouth)" stroke="#2a0d05" stroke-width="5"/>
+    <path d="M152 262 c6-26 20-34 28-52 c8 18 22 26 28 52Z" fill="#ffb03a" opacity=".9"/>
+    <path d="M166 264 c4-16 10-22 14-32 c4 10 10 16 14 32Z" fill="#ffe9a8"/>
+    ${teethTop}${teethBot}
+    <path d="M112 108 l44 12 M248 108 l-44 12" stroke="#2a0d05" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="138" cy="134" r="14" fill="#ffd98a"/><circle cx="138" cy="134" r="6.5" fill="#5c1d05"/>
+    <circle cx="222" cy="134" r="14" fill="#ffd98a"/><circle cx="222" cy="134" r="6.5" fill="#5c1d05"/>
+    <path d="M180 96 C176 74 188 58 206 50" fill="none" stroke="#3f6d2a" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="180" cy="82" r="21" fill="#b81f3a"/>
+    <circle cx="172" cy="74" r="6.5" fill="#ff8fa8"/>
+    <path d="M118 96 l-8-26 l20 12 l6-22 l12 20Z" fill="#f7e3c8"/>
+    <path d="M242 96 l8-26 l-20 12 l-6-22 l-12 20Z" fill="#f7e3c8"/>
+    <path d="M96 62 c-6-10 6-14 0-26 M264 62 c-6-10 6-14 0-26" fill="none" stroke="#cfd8ea" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+    <circle cx="58" cy="258" r="5" fill="#d9a05f"/><circle cx="306" cy="252" r="6" fill="#d9a05f"/>
+    <circle cx="88" cy="276" r="4" fill="#d9a05f"/><circle cx="276" cy="278" r="4.4" fill="#d9a05f"/>
+  </svg>`;
+}
+
+// ---- midnight-town buildings for the map (96×84) ----------------------------
+// Each map node is a little shopfront on the Lantern Street: flour shop,
+// candy shop, market stall, hearth house, crooked lantern house, and the
+// clock-tower bakery where the Hollow Feast waits.
+const BUILDING_WALLS = ['#5a3d63', '#4c3a5e', '#63455a', '#3f4258', '#5e4632', '#473257'];
+export function buildingArt(type, variant = 0) {
+  const wall = BUILDING_WALLS[Math.abs(variant) % BUILDING_WALLS.length];
+  const win = (x, y, w = 13, h = 16) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="#ffd98a"/>
+     <path d="M${x + w / 2} ${y} v${h} M${x} ${y + h / 2} h${w}" stroke="#8a5a33" stroke-width="2"/>`;
+  const door = (x = 41) =>
+    `<path d="M${x} 80 V56 a7 7 0 0 1 14 0 V80Z" fill="#2c1a10"/>
+     <path d="M${x} 80 V56 a7 7 0 0 1 14 0 V80" fill="none" stroke="#e8b04b" stroke-width="2.4"/>`;
+  const base = `<ellipse cx="48" cy="81" rx="42" ry="4.4" fill="rgba(10,5,20,.5)"/>`;
+  switch (type) {
+    case 'boss': return `<svg class="building-svg boss-building" viewBox="0 0 96 96" aria-hidden="true">${base}
+      <rect x="30" y="26" width="36" height="54" rx="4" fill="#4a2d4e"/>
+      <rect x="14" y="52" width="20" height="28" rx="3" fill="#3c2545"/>
+      <rect x="62" y="52" width="20" height="28" rx="3" fill="#3c2545"/>
+      <path d="M10 54 L24 40 L38 54Z M58 54 L72 40 L86 54Z" fill="#8c3a4a"/>
+      <path d="M26 28 L48 4 L70 28Z" fill="#8c3a4a"/>
+      <circle cx="48" cy="2.6" r="3" fill="#e8b04b"/>
+      <circle cx="48" cy="40" r="11.5" fill="#fdf0c8" stroke="#e8b04b" stroke-width="3"/>
+      <path d="M48 40 V32 M48 40 l6 4" stroke="#6e3410" stroke-width="3" stroke-linecap="round"/>
+      ${win(19, 60, 10, 12)}${win(67, 60, 10, 12)}
+      <path d="M39 80 V64 a9 9 0 0 1 18 0 V80Z" fill="#f2994a"/>
+      <path d="M39 80 V64 a9 9 0 0 1 18 0 V80" fill="none" stroke="#ffd98a" stroke-width="2.6"/>
+      <rect x="33" y="54" width="30" height="7" rx="3.5" fill="#e8b04b"/></svg>`;
+    case 'elite': return `<svg class="building-svg" viewBox="0 0 96 84" aria-hidden="true">${base}
+      <rect x="24" y="30" width="48" height="50" rx="4" fill="#6e3a5e"/>
+      <path d="M18 32 L48 10 L78 32Z" fill="#c2456e"/>
+      <path d="M36 18 L34 6 l9 6 L48 2 l5 10 9-6 -2 12Z" fill="#e8b04b"/>
+      ${win(30, 40)}${win(54, 40)}${door()}
+      <circle cx="36" cy="66" r="6" fill="#f2a7b8"/><circle cx="62" cy="66" r="6" fill="#a8d8ea"/>
+      <path d="M30 66 h12 M56 66 h12" stroke="#fff" stroke-width="2.4"/></svg>`;
+    case 'shop': return `<svg class="building-svg" viewBox="0 0 96 84" aria-hidden="true">${base}
+      <rect x="20" y="34" width="56" height="46" rx="4" fill="${wall}"/>
+      <path d="M14 36 L24 18 h48 L82 36 a8 8 0 0 1 -13.6 0 a8 8 0 0 1 -13.6 0 a8 8 0 0 1 -13.6 0 a8 8 0 0 1 -13.6 0 a8 8 0 0 1 -13.6 0Z" fill="#3f7d74"/>
+      <path d="M27 20 l-3 15 M41 20 l-1 15 M55 20 l1 15 M69 20 l3 15" stroke="#f7ead2" stroke-width="4"/>
+      ${win(27, 46, 16, 18)}${door(56)}
+      <rect x="12" y="68" width="14" height="12" rx="2" fill="#8a5a33"/>
+      <circle cx="16" cy="66" r="4" fill="#d99a4e"/><circle cx="23" cy="66" r="4" fill="#c2456e"/></svg>`;
+    case 'rest': return `<svg class="building-svg" viewBox="0 0 96 84" aria-hidden="true">${base}
+      <rect x="22" y="36" width="52" height="44" rx="4" fill="#5e4632"/>
+      <rect x="60" y="14" width="11" height="22" fill="#7d6a58"/>
+      <path d="M65 10 c-4-6 4-8 0-14" fill="none" stroke="#cfd8ea" stroke-width="3.4" stroke-linecap="round" opacity=".8" transform="translate(0 8)"/>
+      <path d="M14 38 L48 16 L82 38Z" fill="#8c4a2a"/>
+      ${win(28, 46)}${door(54)}
+      <path d="M35 66 c1.6 5 6.4 6.8 6.4 11 a6.4 6.4 0 1 1 -12.8 0 c0-2.6 1.2-4.8 2.6-6.6.5 1.4 1.3 2.4 2.4 3C33.4 70.4 34 67.8 35 66Z" fill="#f2994a"/></svg>`;
+    case 'event': return `<svg class="building-svg" viewBox="0 0 96 84" aria-hidden="true">${base}
+      <g transform="rotate(-3 48 80)"><rect x="26" y="32" width="44" height="48" rx="4" fill="#473257"/>
+      <path d="M18 34 L48 12 L78 34Z" fill="#37204e"/>
+      ${win(32, 42, 12, 14)}${door(52)}</g>
+      <path d="M78 22 v10" stroke="#1d0f30" stroke-width="2.6"/>
+      <rect x="68" y="32" width="20" height="26" rx="9" fill="#f2994a"/>
+      <circle cx="78" cy="45" r="6" fill="#ffe9a8"/>
+      <path d="M78 58 v7" stroke="#c2456e" stroke-width="3" stroke-linecap="round"/></svg>`;
+    default: return `<svg class="building-svg" viewBox="0 0 96 84" aria-hidden="true">${base}
+      <rect x="20" y="34" width="56" height="46" rx="4" fill="${wall}"/>
+      <path d="M13 36 L48 15 L83 36Z" fill="#8c3a4a"/>
+      <rect x="34" y="24" width="28" height="11" rx="3" fill="#f7ead2"/>
+      <path d="M40 29.5 h16" stroke="#8c4a10" stroke-width="3" stroke-linecap="round"/>
+      ${win(26, 46, 17, 18)}${door(56)}
+      <ellipse cx="31" cy="58" rx="6" ry="3.6" fill="#d99a4e"/><ellipse cx="40" cy="58" rx="5" ry="3.2" fill="#c98d4e"/>
+      <path d="M78 44 v22" stroke="#5a3a24" stroke-width="3.4"/>
+      <path d="M78 45 h13 l-3.4 4.4 L91 54 H78Z" fill="#c2454e"/></svg>`;
+  }
+}
+
 export function spiritArt(look, uid) {
   const { body, skin, trim, acc, eyes: eyeKind } = look;
+  if (body === 'boss') return bossArt();
   const gid = `g${esc(uid)}`;
   return `<svg class="spirit-svg" viewBox="0 0 200 215" aria-hidden="true">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">

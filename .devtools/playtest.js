@@ -199,6 +199,33 @@ for (const [shot, screen, selector] of [
 const coverHand = await page.evaluate(() => window.__game.combat?.hand.length);
 check('boss scene has a full hand', coverHand >= 5, `hand=${coverHand}`);
 
+// 9. Improvement scenes: decision preview, town map, lava-cake boss.
+await page.goto(`${base}/?shot=cover&seed=20261213`, { waitUntil: 'load' });
+await page.waitForTimeout(350);
+check('cover shows aim arc', await page.locator('.aim-arc').count() === 1);
+const lethalText = await page.locator('.preview-badge.lethal.main').innerText().catch(() => '');
+check('cover preview predicts lethal −21 HP', lethalText.includes('21') && lethalText.includes('LETHAL'), lethalText);
+check('cover preview shows caramel combo', lethalText.toLowerCase().includes('caramelized'), lethalText);
+check('cover HP bar has ghost loss segment', await page.locator('.hpbar .ghost').count() >= 1);
+// Hovering the other spirit retargets the preview.
+await page.locator('.foe').nth(1).hover({ force: true });
+await page.waitForTimeout(200);
+const retarget = await page.locator('.target-banner').innerText();
+check('hover retargets preview to Lantern Wisp', retarget.includes('Lantern Wisp'), retarget);
+
+await page.goto(`${base}/?shot=map&seed=20261213`, { waitUntil: 'load' });
+await page.waitForTimeout(350);
+check('map nodes are town buildings', await page.locator('.map-node .building-svg').count() >= 25);
+check('map has clock-tower boss building', await page.locator('.map-node.boss .boss-building').count() === 1);
+check('map reachable shops glow', await page.locator('.map-node.reachable').count() >= 1);
+
+await page.goto(`${base}/?shot=boss&seed=20261213`, { waitUntil: 'load' });
+await page.waitForTimeout(350);
+check('boss is the caramel lava cake', await page.locator('.foe.boss .boss-svg').count() === 1);
+const bossW = await page.evaluate(() => document.querySelector('.foe.boss').getBoundingClientRect().width);
+check('boss dominates the frame (>400px wide)', bossW > 400, `width=${bossW}`);
+check('boss fight has rain-night layer', await page.locator('.boss-fight .boss-rain').count() === 1);
+
 check('zero console errors', consoleErrors === 0, `errors=${consoleErrors}`);
 check('zero external network requests', externalRequests.length === 0, externalRequests.join(','));
 

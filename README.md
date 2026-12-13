@@ -23,8 +23,11 @@ node serve.ts          # then open http://localhost:8080
 ```
 
 - **Click a recipe card** to play it. Attacks ask you to click a spirit when
-  several are hungry. The badge above each spirit is its **intent** — plan
-  your Plating around it.
+  several are hungry: raising a card draws an **aim arc** to the hovered
+  spirit with an exact damage preview — ghost HP bar, combo note
+  (Caramelized ×1.5, Sugar Rush) and a **LETHAL** marker when the hit
+  finishes it. The badge above each spirit is its **intent** — plan your
+  Plating around it.
 - Each turn: **3 Oven Heat**, draw 5, discard your hand at end of turn. The
   Recipe Book reshuffles from the Crumb Bin when it runs out.
 - Keyboard: `1`–`9` select/play a card, `Space`/`E` end turn, `D` Recipe
@@ -34,14 +37,18 @@ node serve.ts          # then open http://localhost:8080
 
 ## What's inside
 
-- **Branching map** — 9 stalls of battles, elites, the Night Market (buy
-  recipes/charms, pay to forget a card), warm hearths (heal or upgrade),
-  story events with real choices, and the boss at the end of the street.
+- **Branching map** — the Lantern Street as a midnight town: flour shops,
+  a candy shop, market stalls, hearth houses and crooked lantern houses
+  joined by cobblestone lanes, 9 stalls deep, ending at the clock-tower
+  bakery. Battles, elites, the Night Market (buy recipes/charms, pay to
+  forget a card), warm hearths (heal or upgrade) and story events.
 - **38 recipe cards** — attacks, skills and powers across three rarities,
   every one upgradeable in gold ink. Card rewards offer a pick of three
   (or four, with the right charm) after every fight.
-- **11 hungry spirits** — 8 regulars, 2 elites and The Hollow Feast, each
-  with its own look, blurb and intent pattern.
+- **11 hungry spirits** — 8 regulars, 2 elites and The Hollow Feast, a
+  giant three-tier caramel-lava cake whose cracked sugar shell opens into
+  a glowing oven mouth, fought under a deep-blue rainy night. Each spirit
+  has its own look, blurb and intent pattern.
 - **13 kitchen charms** (relics) with real hooks: extra Heat, first-attack
   bonuses, shop discounts, a Pepper Mill that grinds on its own…
 - **Seasonings** — Sugar Rush (+damage), Sour (deal 25% less), Caramelized

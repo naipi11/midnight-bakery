@@ -1,8 +1,8 @@
 // Midnight Crumb — renderer, input, particles and sound cues.
 // The engine (game.js) owns every rule; this file only draws and listens.
 import { createGame, FLOORS } from './game.js';
-import { CARD_BY_ID, RELIC_BY_ID, cardCost, cardName, cardText } from './data.js';
-import { icon, cardArt, relicArt, spiritArt, bakerArt } from './art.js';
+import { CARD_BY_ID, RELIC_BY_ID, cardCost, cardFx, cardName, cardText } from './data.js';
+import { icon, cardArt, relicArt, spiritArt, bakerArt, buildingArt } from './art.js';
 import { sfx, isMuted, toggleMute } from './audio.js';
 import { seedFromUrl } from './rng.js';
 import { setupShot } from './shots.js';
@@ -163,20 +163,86 @@ function titleScreen() {
   </div>`;
 }
 
+// Predicted HP loss if the selected recipe is played on this spirit right
+// now — same arithmetic as the engine's playCard/damageEnemy, so the preview
+// (aim arc, ghost HP bar, lethal marker) never lies to the baker.
+function previewDamage(inst, foe) {
+  const c = G.combat, fx = cardFx(inst);
+  if (!fx.dmg || foe.hp <= 0) return null;
+  const hits = fx.hits || 1;
+  let blockLeft = foe.block, total = 0;
+  for (let h = 0; h < hits; h++) {
+    let dmg = fx.dmg + c.sugar;
+    if (G.run.relics.includes('star-anise') && foe.tier !== 'normal') dmg += 3;
+    if (h === 0 && !c.firstAttackDone && G.run.relics.includes('wooden-spoon')) dmg += 5;
+    if (c.sour > 0) dmg = Math.floor(dmg * 0.75);
+    if (foe.caram > 0) dmg = Math.floor(dmg * 1.5);
+    const blocked = Math.min(blockLeft, dmg);
+    blockLeft -= blocked;
+    total += dmg - blocked;
+  }
+  return {
+    total, hits, lethal: total >= foe.hp,
+    combo: foe.caram > 0 ? 'Caramelized ×1.5' : c.sugar > 0 ? `Sugar Rush +${c.sugar}` : '',
+  };
+}
+
 function combatScreen() {
   const c = G.combat, r = G.run;
   const alive = c.foes.filter(f => f.hp > 0);
-  const targeting = G.selectedCard >= 0;
-  const foes = c.foes.map(foe => `
-    <div class="foe ${foe.tier === 'boss' ? 'boss' : ''} ${foe.hp <= 0 ? 'dead' : ''} ${targeting && foe.hp > 0 ? 'targetable' : ''}"
+  const targeting = G.selectedCard >= 0 && !!c.hand[G.selectedCard];
+  const isBossFight = c.foes.some(f => f.tier === 'boss');
+  const previewFoe = targeting
+    ? (alive.find(f => f.uid === G.previewUid) || alive[0]) : null;
+  const preview = previewFoe ? previewDamage(c.hand[G.selectedCard], previewFoe) : null;
+  const foes = c.foes.map(foe => {
+    const pv = targeting ? previewDamage(c.hand[G.selectedCard], foe) : null;
+    const isPreview = previewFoe && foe.uid === previewFoe.uid;
+    const ghost = pv && pv.total > 0
+      ? `<div class="ghost" style="left:${Math.max(0, (foe.hp - pv.total) / foe.maxhp * 100)}%; width:${Math.min(foe.hp, pv.total) / foe.maxhp * 100}%"></div>` : '';
+    const badge = pv ? `<div class="preview-badge ${pv.lethal ? 'lethal' : ''} ${isPreview ? 'main' : ''}">
+        −${pv.total} HP${pv.hits > 1 ? ` · ${pv.hits} hits` : ''}${pv.lethal ? ' · LETHAL' : ''}${isPreview && pv.combo ? `<small>${pv.combo}</small>` : ''}</div>` : '';
+    return `
+    <div class="foe ${foe.tier === 'boss' ? 'boss' : ''} ${foe.hp <= 0 ? 'dead' : ''} ${targeting && foe.hp > 0 ? 'targetable' : ''} ${isPreview ? 'preview-target' : ''}"
          data-uid="${foe.uid}" data-action="foe" title="${esc(foe.blurb)}">
       ${foe.hp > 0 ? intentHtml(foe) : ''}
+      ${isPreview ? '<div class="reticle"></div>' : ''}
       ${spiritArt(foe.look, foe.uid)}
+      ${badge}
       <div class="nameplate">${foe.tier !== 'normal' ? `<span class="tier">${foe.tier === 'boss' ? 'The Final Course' : 'Elite Spirit'}</span>` : ''}${esc(foe.name)}</div>
-      <div class="hpbar"><div class="fill" style="width:${Math.max(0, foe.hp / foe.maxhp * 100)}%"></div>
-        <div class="num">${Math.max(0, foe.hp)} / ${foe.maxhp}</div></div>
+      <div class="hpbar"><div class="fill" style="width:${Math.max(0, foe.hp / foe.maxhp * 100)}%"></div>${ghost}
+        <div class="num">${Math.max(0, foe.hp)} / ${foe.maxhp}${pv && pv.total > 0 ? ` → ${Math.max(0, foe.hp - pv.total)}` : ''}</div></div>
       <div class="status-row">${statusChips(foe)}</div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
+  // Aiming arc from the raised selected card to the previewed spirit.
+  let aimArc = '';
+  if (targeting && previewFoe) {
+    const nCards = c.hand.length;
+    const cardX = 640 + (G.selectedCard - (nCards - 1) / 2) * 102;
+    const cardY = 448;
+    const widths = c.foes.map(f => f.tier === 'boss' ? 436 : 196);
+    const totalW = widths.reduce((a, b) => a + b, 0) + (c.foes.length - 1) * 26;
+    let fx0 = 1280 - (isBossFight ? 18 : 54) - totalW;
+    let foeX = 0, foeY = 0;
+    c.foes.forEach((f, i) => {
+      if (f.uid === previewFoe.uid) {
+        foeX = fx0 + widths[i] / 2;
+        foeY = f.tier === 'boss' ? 238 : 252;
+      }
+      fx0 += widths[i] + 26;
+    });
+    const midX = (cardX + foeX) / 2, midY = Math.min(cardY, foeY) - 150;
+    aimArc = `<svg class="aim-arc" viewBox="0 0 1280 664" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M${cardX} ${cardY} Q${midX} ${midY} ${foeX} ${foeY}" fill="none"
+        stroke="rgba(60,24,4,.55)" stroke-width="9" stroke-linecap="round"/>
+      <path class="aim-dash" d="M${cardX} ${cardY} Q${midX} ${midY} ${foeX} ${foeY}" fill="none"
+        stroke="#ffd98a" stroke-width="5" stroke-linecap="round" stroke-dasharray="13 11"/>
+      <circle cx="${cardX}" cy="${cardY}" r="9" fill="#ffd98a" stroke="#6e3410" stroke-width="3"/>
+      <circle cx="${foeX}" cy="${foeY}" r="17" fill="none" stroke="#ff5a4e" stroke-width="5"/>
+      <circle cx="${foeX}" cy="${foeY}" r="4.5" fill="#ff5a4e"/>
+    </svg>`;
+  }
   const n = c.hand.length;
   const hand = c.hand.map((inst, i) => {
     const mid = (n - 1) / 2;
@@ -196,9 +262,11 @@ function combatScreen() {
   const pips = Array.from({ length: Math.max(3, c.heat) }, (_, i) =>
     `<span class="pip ${i < c.heat ? 'on' : ''}"></span>`).join('');
   return `${topbar()}
-  <div class="combat-field" id="field">
+  <div class="combat-field ${isBossFight ? 'boss-fight' : ''}" id="field">
+    ${isBossFight ? '<div class="boss-rain"></div><div class="boss-glow"></div>' : ''}
     <div class="combat-log">${G.log.slice(0, 4).map(line => `<div>${esc(line)}</div>`).join('')}</div>
-    ${targeting ? `<div class="target-banner">Choose a spirit for ${esc(cardName(c.hand[G.selectedCard]))} — click it, or press Esc</div>` : ''}
+    ${targeting && previewFoe ? `<div class="target-banner ${preview && preview.lethal ? 'lethal' : ''}">${esc(cardName(c.hand[G.selectedCard]))} → ${esc(previewFoe.name)}${preview ? ` · −${preview.total} HP${preview.lethal ? ' · LETHAL' : ''}` : ''} — click to serve, Esc to hold</div>` : ''}
+    ${aimArc}
     <div class="powers-row">${powers}</div>
     <div class="baker-wrap" data-uid="player">
       ${bakerArt()}
@@ -234,18 +302,57 @@ const NODE_META = {
   battle: ['battle', 'Hungry Spirits'], elite: ['elite', 'Elite Spirit'], boss: ['boss', 'The Hollow Feast'],
   shop: ['shop', 'Night Market'], rest: ['rest', 'Warm Hearth'], event: ['event', 'A Happening'],
 };
+// The midnight town behind the map: rooftops, lit windows, street lamps and
+// a cobbled lane, so the route reads as a walk through town, not a graph.
+function townSvg() {
+  const roofs = [];
+  const cols = ['#2c1e44', '#241838', '#33224e', '#2a1c40'];
+  for (let i = 0; i < 11; i++) {
+    const x = i * 122 - 30, w = 118, h = 120 + ((i * 53) % 90);
+    const y = 664 - h;
+    roofs.push(`<g fill="${cols[i % cols.length]}">
+      <rect x="${x}" y="${y}" width="${w}" height="${h}"/>
+      <path d="M${x - 8} ${y} L${x + w / 2} ${y - 44 - (i % 3) * 14} L${x + w + 8} ${y}Z"/></g>`);
+    for (let wy = 0; wy < 3; wy++) for (let wx = 0; wx < 3; wx++) {
+      if ((i * 7 + wy * 3 + wx) % 3 === 0) continue;
+      roofs.push(`<rect x="${x + 16 + wx * 34}" y="${y + 22 + wy * 40}" width="15" height="20" rx="6"
+        fill="#f7c948" opacity="${0.35 + ((i + wx + wy) % 3) * 0.22}"/>`);
+    }
+  }
+  const lamps = [90, 330, 570, 810, 1050, 1230].map(x => `<g>
+    <line x1="${x}" y1="664" x2="${x}" y2="566" stroke="#160b24" stroke-width="6"/>
+    <circle cx="${x}" cy="552" r="34" fill="url(#glow)"/>
+    <rect x="${x - 11}" y="536" width="22" height="30" rx="10" fill="#f2994a"/>
+    <circle cx="${x}" cy="551" r="6.5" fill="#ffe9a8"/></g>`).join('');
+  const cobbles = Array.from({ length: 42 }, (_, i) => {
+    const x = (i * 173) % 1280, y = 606 + ((i * 37) % 52);
+    return `<ellipse cx="${x}" cy="${y}" rx="${17 + (i % 3) * 6}" ry="6.5" fill="rgba(247,234,210,.10)"/>`;
+  }).join('');
+  return `<svg class="town" viewBox="0 0 1280 664" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <rect width="1280" height="664" fill="rgba(16,22,52,.88)"/>
+    <circle cx="1152" cy="86" r="40" fill="#fdf0c8" opacity=".92"/>
+    <circle cx="1136" cy="76" r="34" fill="#1a2a52" opacity=".4"/>
+    ${roofs.join('')}
+    <rect x="0" y="596" width="1280" height="68" fill="#241432"/>
+    ${cobbles}${lamps}
+  </svg>`;
+}
+
 function mapScreen() {
   const r = G.run;
   const reachable = new Set(G.reachable());
-  const pos = node => ({ x: node.x * 100, y: 4 + (FLOORS - 1 - node.row) / (FLOORS - 1) * 92 });
+  const pos = node => ({ x: node.x * 100, y: 5 + (FLOORS - 1 - node.row) / (FLOORS - 1) * 87 });
   let paths = '';
   for (const row of r.map) for (const node of row) for (const nextId of node.next) {
     const a = pos(node), b = pos(G.nodeById(nextId));
     const live = reachable.has(nextId) && (r.nodeId === node.id || !r.nodeId);
     const walked = r.visited.includes(node.id) && r.visited.includes(nextId);
+    // Cobblestone lane under a dashed centre line; live routes glow amber.
     paths += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" vector-effect="non-scaling-stroke"
-      stroke="${live ? '#f2994a' : walked ? '#a8d88a' : 'rgba(247,234,210,.34)'}" stroke-width="${live ? 3.4 : 2.2}"
-      stroke-dasharray="${live || walked ? 'none' : '5 6'}" stroke-linecap="round" opacity="${live ? 1 : .8}"/>`;
+        stroke="${live ? 'rgba(242,153,74,.5)' : 'rgba(16,8,28,.72)'}" stroke-width="${live ? 13 : 10}" stroke-linecap="round"/>
+      <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" vector-effect="non-scaling-stroke"
+        stroke="${live ? '#ffb03a' : walked ? '#a8d88a' : 'rgba(247,234,210,.5)'}" stroke-width="${live ? 4.2 : 2.6}"
+        stroke-dasharray="${live ? '1 9' : walked ? 'none' : '5 7'}" stroke-linecap="round" opacity="${live ? 1 : .85}"/>`;
   }
   const nodes = r.map.flat().map(node => {
     const p = pos(node);
@@ -256,14 +363,16 @@ function mapScreen() {
       reachable.has(node.id) ? 'reachable' : ''].join(' ');
     return `<button class="map-node ${cls}" style="left:${p.x}%; top:${p.y}%"
       data-action="node" data-id="${node.id}" ${reachable.has(node.id) ? '' : 'disabled'}
-      title="${label} — stall ${node.row + 1}">${icon(ic)}<span class="nlabel">${label}</span></button>`;
+      title="${label} — stall ${node.row + 1}">${buildingArt(node.type, node.row * 3 + node.col)}
+      <span class="node-badge">${icon(ic)}</span><span class="nlabel">${label}</span></button>`;
   }).join('');
   const legend = Object.entries(NODE_META).map(([, [ic, label]]) =>
-    `<div>${icon(ic)}${label}</div>`).join('');
+    `<span>${icon(ic)}${label}</span>`).join('');
   return `${topbar()}
   <div class="map-screen">
+    ${townSvg()}
     <div class="map-title"><h2>The Lantern Street</h2>
-      <p>${r.nodeId ? 'Choose the next stall on your way to dawn.' : 'Pick your first stall, baker. The night is young and hungry.'}</p></div>
+      <p>${r.nodeId ? 'Choose the next shop on your way to dawn.' : 'Pick your first shop, baker. The night is young and hungry.'}</p></div>
     <div class="map-legend">${legend}</div>
     <div class="map-board"><svg class="paths" viewBox="0 0 100 100" preserveAspectRatio="none">${paths}</svg>${nodes}</div>
   </div>`;
@@ -571,7 +680,12 @@ screenEl.addEventListener('click', e => {
   else if (action === 'card') {
     if (!G.canPlay(idx)) { sfx.click(); return; }
     const inst = G.combat.hand[idx];
-    if (G.needsTarget(inst)) act(() => { G.selectedCard = G.selectedCard === idx ? -1 : idx; sfx.click(); });
+    if (G.needsTarget(inst)) act(() => {
+      G.selectedCard = G.selectedCard === idx ? -1 : idx;
+      const first = G.combat.foes.find(f => f.hp > 0);
+      G.previewUid = first ? first.uid : null;
+      sfx.click();
+    });
     else playWithFlight(idx, null);
   } else if (action === 'foe') {
     if (G.selectedCard >= 0) playWithFlight(G.selectedCard, Number(el.dataset.uid));
@@ -591,6 +705,15 @@ screenEl.addEventListener('click', e => {
   else if (action === 'help') act(() => { G.overlay = 'help'; });
   else if (action === 'close-overlay') act(() => { G.overlay = null; });
   else if (action === 'mute') { toggleMute(); render(); }
+});
+
+// Hovering a spirit while a recipe is raised retargets the aim preview.
+screenEl.addEventListener('mouseover', e => {
+  if (G.selectedCard < 0 || G.screen !== 'combat') return;
+  const el = e.target.closest('[data-action="foe"]');
+  if (!el) return;
+  const uid = Number(el.dataset.uid);
+  if (uid !== G.previewUid) { G.previewUid = uid; render(); }
 });
 
 window.addEventListener('keydown', e => {
@@ -618,7 +741,11 @@ window.addEventListener('keydown', e => {
     const idx = num - 1;
     if (!G.canPlay(idx)) return;
     const inst = G.combat.hand[idx];
-    if (G.needsTarget(inst)) act(() => { G.selectedCard = idx; });
+    if (G.needsTarget(inst)) act(() => {
+      G.selectedCard = idx;
+      const first = G.combat.foes.find(f => f.hp > 0);
+      G.previewUid = first ? first.uid : null;
+    });
     else playWithFlight(idx, null);
   }
 });
